@@ -39,8 +39,9 @@
   const offsetOf = (r) => Number(r.source_offset_ms) || 0;
   const playMs = (r) => r.representative_ms - offsetOf(r);          // 영상 파일 안의 재생 시각(ms)
   const url = (u) => (!u ? "" : /^(https?:|blob:|data:)/.test(u) || C.mock ? u : C.apiBase + u);
+  // 행 종류: 통합 앱은 행마다 representation(object/scene, #14에서 필수로 합의), D 트랙 행은 item_representation.
   const kindOf = (r) => {
-    const k = r.item_representation || r.representation;
+    const k = r.representation || r.item_representation;
     return k === "object" || (!k && r.bbox) ? "사람·물체" : "전체 장면";
   };
   const nameOf = (r) => r.display_name || r.video_id;
@@ -58,6 +59,19 @@
     INDEX_NOT_READY: "검색 서버가 아직 준비되지 않았습니다. 잠시 후 다시 시도하세요.",
     INTERNAL_ERROR: "서버 내부 오류가 발생했습니다.",
   };
+
+  // 오류 문구 (#14 합의): 공통 형식 {request_id, error: {code, message}}.
+  // 코드표에 있는 코드는 한국어 문구, 없는 코드는 서버 message를 보여 준다.
+  // 통합 앱의 이전 형식 {detail: "문자열"} 과 FastAPI 입력 검증 {detail: [{msg}]} 도 읽는다.
+  function errorText(body) {
+    const err = (body && body.error) || {}, detail = body && body.detail;
+    if (err.code && ERR_KO[err.code]) return ERR_KO[err.code];
+    if (typeof err.message === "string" && err.message) return err.message;
+    if (typeof detail === "string" && detail) return detail;
+    if (Array.isArray(detail) && detail.length)
+      return "입력값이 올바르지 않습니다: " + detail.map((d) => (d && d.msg) || String(d)).join(" / ");
+    return "오류가 발생했습니다.";
+  }
 
   el.modeBadge.textContent = C.mock ? "예시 화면 (가짜 응답)" : "";
   el.modeBadge.classList.toggle("warn", !!C.mock);
@@ -220,11 +234,10 @@
     busy(false);
 
     if (res.status !== 200) {
-      const code = res.body && res.body.error && res.body.error.code;
+      const err = (res.body && res.body.error) || {};
       const rid = res.body && res.body.request_id;
-      const detail = res.body && res.body.detail;
       el.results.replaceChildren(); el.intro.hidden = false;
-      return setStatus("error", `${typeof detail === "string" ? detail : ERR_KO[code] || "오류가 발생했습니다."} (HTTP ${res.status}${code ? ", " + code : ""}${rid ? ", " + rid : ""})`);
+      return setStatus("error", `${errorText(res.body)} (HTTP ${res.status}${err.code ? ", " + err.code : ""}${rid ? ", " + rid : ""})`);
     }
     if (res.body.answer && mode === "text") {
       turns.push({ role: "user", content: text.slice(0, 1200) });

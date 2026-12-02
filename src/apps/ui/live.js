@@ -93,7 +93,10 @@ if (!window.UI_CONFIG.mock) {
     const response = await fetch("/api/events/clip?name=" + encodeURIComponent(file.name), { method: "POST", body: file });
     let result = {};
     try { result = await response.json(); } catch { /* 본문 없음 */ }
-    if (!response.ok) throw new Error(`${file.name}: ${typeof result.detail === "string" ? result.detail : "전송에 실패했습니다."}`);
+    if (!response.ok) {
+      const msg = (result.error && result.error.message) || (typeof result.detail === "string" && result.detail) || "전송에 실패했습니다.";
+      throw new Error(`${file.name}: ${msg}`);
+    }
   }
 
   async function sendAll(files) {
