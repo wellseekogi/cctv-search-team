@@ -4,6 +4,18 @@
 
 ## 전체 영상 검색
 
+프레임 상태 가설을 시험하려면 `run-search.cmd events --dataset meva --split eval --question "체육관에서 두 사람이 포옹하는 장면"`을 실행하세요. 원본에서 활동 영역과 2~4초 구간을 선정하고, 검색 결과에 시작·종료 시각을 표시합니다. [기존 B→A와의 정확도 비교 및 재현 방법](evaluation/reports/2026-11-22-frame-state/README.md)
+
+`pixel-attention` 브랜치의 비교 실험은 다음 옵션으로 실행합니다. 별도 작업 폴더에서는 `--data-root`에 기존 원본 폴더를 지정하세요.
+
+```powershell
+.\run-search.cmd events --pixel-attention --dataset meva --split eval --data-root ..\cctv-search-full\runs\source-data --top-k 15 --question "빨간 옷을 입은 사람"
+```
+
+1초마다 128×96 밝기 변화를 8×6칸으로 요약해, 영상당 겹치지 않는 4초 구간을 최대 30개 남깁니다. 구간마다 중심과 앞뒤 1초의 원본 컬러 세 장을 사용합니다. 중심 시각에 잡힌 변화 영역의 가로·세로를 ⅔로 줄여 1.5배 확대하고, 전체 화면으로 고른 상위 60개를 전체 화면과 확대 점수의 평균으로 다시 정렬합니다.
+
+이 설정을 사용한 MEVA·VIRAT 490개 영상·행동 조합에서 정답 시간대 보존은 443/490이었습니다. 보존된 질의의 Top 15 적중은 한국어 193/443, 영어 231/443이었습니다. 이 수치는 해당 행동의 주석 시간과 겹치는 구간을 반환했는지 평가한 결과입니다.
+
 기본 검색은 F 목록의 MEVA 6개와 VIRAT 11개를 읽습니다. 영상마다 B의 200ms 사람 관측에 A의 `configs/sampling/person/hybrid.yaml`을 실행한 뒤, C가 A의 `samples.jsonl`에 있는 장면과 사람 crop만 임베딩합니다. 질문은 dev·eval 양쪽의 완성된 인덱스에서 검색하며 영상 전체를 통틀어 상위 K개를 반환합니다. 평가 점수 산출에는 기존 분할별 평가 명령을 사용합니다.
 
 저장소 루트에서 Python 3.11 가상환경을 만들고 공통 의존성을 설치합니다. 아래는 Windows CPU 설치 명령입니다. CUDA 환경은 장비에 맞는 PyTorch 2.7.1과 torchvision 0.22.1을 먼저 설치합니다.
@@ -30,6 +42,35 @@ Windows에서 검색을 시작합니다.
 기본 경로는 원본 `runs/source-data`, 기존 B 출력 `runs/b-inputs`, 생성 캐시 `runs/a-full`입니다. 원본이 다른 곳에 있다면 두 실행기 모두 환경 변수 `CCTV_DATA_ROOT`를 사용합니다. 기존 B 결과는 `CCTV_B_INPUTS` 아래 영상별 폴더에 `frames.jsonl`, `tracks.jsonl`, B의 `validation_report.json`을 두세요. manifest와 완료 상태 파일을 갖춘 인계도 지원합니다. 첫 10초만 있는 부분 인계는 건너뛰고 해당 원본의 전체 B 관측을 생성합니다.
 
 영상과 주석의 출처는 MEVA KF1(Kitware·IARPA, CC BY 4.0) 및 VIRAT Ground 2.0입니다. VIRAT 영상에는 VIRAT Video Data Set Protection Agreement가 적용됩니다. [MEVA 출처](data/meva/data_inventory.csv) · [VIRAT 출처](data/virat/data_inventory.csv)
+
+### 로컬 ABCD 기준선과 픽셀 주목도 비교
+
+| 로컬 작업 폴더 | 검색 방식 |
+|---|---|
+| `cctv-search-abcd` · `abcd-baseline` (`82b4e45`) | B Lite-DETR·ByteTrack → A hybrid 샘플링 → C SigLIP2 → D 검색 (`run-search.cmd full`) |
+| `cctv-search-pixel-attention` · `pixel-attention` | 픽셀 변화로 구간과 확대 영역 선정 → C SigLIP2 → 전체 화면·확대 점수로 재정렬 (`run-search.cmd events --pixel-attention`) |
+
+픽셀 주목도 폴더에서 실행합니다. `cctv-search-full/runs`에 저장된 ABCD 순위를 읽고 같은 원본에서 픽셀 검색을 실행합니다.
+
+```powershell
+& ..\cctv-search\.venv311\Scripts\python.exe -X utf8 -m evaluation.compare_abcd_pixel
+```
+
+MEVA eval 원본 두 개와 같은 한국어·영어 12문항을 사용합니다. 반환 시각이 정답 구간에 든 첫 순위를 기준으로 Top 1·5·10·15와 정답 시각 보존을 계산합니다. ABCD 전체 후보와 픽셀 방식의 영상당 최대 30개 구간을 비교하므로 두 방식의 후보 수가 다릅니다. `--output`에 JSON 경로를 주면 질의별 순위도 저장됩니다. ABCD를 다시 평가한 순위를 사용하려면 `--baseline`에 새 결과를 지정합니다. [ABCD 기준선 재평가 명령](evaluation/reports/2026-11-22-frame-state/README.md#실행-및-근거)
+
+### 웹에서 검색 버전 선택
+
+이 작업 폴더의 업로드 영상만 열려면 `run-live.cmd --store runs\live`를 실행합니다. 검색 버전을 골라 **보내기**를 누르거나, **3개 버전 비교**로 같은 질문의 후보 수·검색 시간·결과를 한 화면에서 확인할 수 있습니다. 비교는 장면과 사람 후보를 포함하며, Qwen 답변 생성은 생략합니다. 픽셀 첫 질의에는 캐시 생성 시간이 포함됩니다.
+
+| 버전 | 검색 경로 |
+|---|---|
+| 기존 | 업로드 MP4는 A의 밝기 변화 장면 선별, B 인계는 A hybrid를 거쳐 C 임베딩과 기존 검색 순위 사용 |
+| B 객체 개선 | 같은 바이트의 영상에 대응하는 T8 사람 추적 인계를 A hybrid와 기존 C·D로 검색 |
+| 픽셀 | 영상당 최대 30개 비중첩 4초 구간과 1.5배 확대 영역을 기존 픽셀 주목도 순위로 검색 |
+
+비교표에서 B 트랙 이벤트는 추적에 따른 샘플링 신호로 세고, 임베딩은 선택된 장면·사람 크롭의 수로 셉니다. 픽셀은 검색 후보 4초 구간당 세 시각의 전체 장면과 확대 영역으로 임베딩 6개를 사용합니다. 기존과 B 개선은 공통 C·D 순위를 사용하고, 픽셀은 전체 장면 순위 상위 60개를 전체·확대 평균으로 다시 정렬합니다.
+
+B 객체 개선은 T8 인계가 있는 영상에서 사용할 수 있습니다. 첨부 인계의 대상은 MEVA G299·G340·G341·G421 원본입니다. `python -m tools.prepare_b_t8_clip --archive <ZIP> --original <원본 AVI> --clip <업로드한 MP4> --start-ms <원본 시작 밀리초> --output <저장소>/inbox/<배치>`로 원본과 인계 해시, MP4 프레임을 확인해 구간 인계를 만듭니다. 그 MP4를 웹에 올린 후 `POST /api/events/handoff/<배치>?version=b_t8`을 호출합니다. T8이 없는 영상은 기존과 픽셀로 검색할 수 있습니다.
 
 ### 상위 파이프라인에서 이벤트 보내기
 
