@@ -28,7 +28,7 @@
     <span class="logo" aria-hidden="true"><svg><use href="#i-target"/></svg></span>
     <div>
       <strong>CCTV 장면 찾기</strong>
-      <span>녹화된 영상에서 장면을 찾아, 그 시점부터 확인합니다</span>
+      <span>무인매장·소규모 매장용 · 녹화된 영상에서 장면을 찾아, 그 시점부터 확인합니다</span>
     </div>
   </div>
   <div class="topbar-right">
@@ -44,8 +44,8 @@
 
 <main>
   <section id="searchPanel" class="hero" aria-labelledby="heroTitle">
-    <h1 id="heroTitle">그날 무슨 일이 있었는지, 영상에서 바로 찾아보세요</h1>
-    <p class="lead">찾고 싶은 장면을 말로 설명하거나 사진을 올리면, 비슷한 장면 후보를 보여 주고 원본 영상의 그 시점부터 재생합니다.</p>
+    <h1 id="heroTitle">밤사이 매장에서 무슨 일이 있었는지, 영상을 돌려보지 않고 찾아보세요</h1>
+    <p class="lead">몇 시간 분량의 녹화를 처음부터 볼 필요 없이, 찾고 싶은 장면을 말로 설명하거나 사진을 올리면 비슷한 장면 후보를 보여 주고 원본 영상의 그 시점부터 재생합니다.</p>
 
     <form id="form" novalidate>
       <div class="tabs" role="tablist" aria-label="검색 방법">
@@ -55,7 +55,7 @@
 
       <div id="textBox" class="searchbar" role="tabpanel" aria-labelledby="tabText">
         <svg class="lead-icon" aria-hidden="true"><use href="#i-search"/></svg>
-        <input id="text" type="text" aria-label="찾고 싶은 장면 설명" placeholder="예) 회색 후드티를 입은 사람이 테이블을 떠나는 장면" autocomplete="off" enterkeyhint="search">
+        <input id="text" type="text" aria-label="찾고 싶은 장면 설명" placeholder="예) 검은 모자를 쓴 사람이 계산대 앞에 서 있는 장면" autocomplete="off" enterkeyhint="search">
         <span id="textCount" class="count" aria-live="polite"></span>
         <button id="submit" type="submit" class="btn primary">찾기</button>
       </div>
@@ -64,7 +64,7 @@
         <label id="dropImage" class="drop">
           <input id="image" type="file" accept="image/jpeg,image/png">
           <img id="imagePreview" alt="선택한 참조 사진" hidden>
-          <span class="drop-text"><strong>사진 선택 또는 끌어다 놓기</strong><small>JPEG·PNG, 5MB 이하, 가로·세로 32px 이상. 찾으려는 사람이나 물건이 잘 보이는 사진이 좋습니다.</small></span>
+          <span class="drop-text"><strong>사진 선택 또는 끌어다 놓기</strong><small>JPEG·PNG, 5MB 이하, 가로·세로 32px 이상. 찾으려는 사람이나 물건이 잘 보이는 사진(예: 다른 카메라에 찍힌 같은 사람)이 좋습니다.</small></span>
         </label>
         <button id="submitImage" type="submit" class="btn primary">이 사진과 비슷한 장면 찾기</button>
       </div>
@@ -118,11 +118,11 @@
       <div id="intro" class="intro">
         <h3>사용 순서</h3>
         <ol>
-          <li><b>설명하기</b> 사람의 옷차림·들고 있는 물건·행동을 적어 보세요.</li>
+          <li><b>설명하기</b> 사람의 옷차림·들고 있는 물건·행동을 적어 보세요. (예: 가방에 물건을 담는 사람)</li>
           <li><b>후보 확인</b> 후보를 누르면 원본 영상이 그 시각으로 이동합니다.</li>
-          <li><b>저장·요약</b> 맞는 장면은 목록에 담아 두었다가 요약이나 화면 이미지로 내보냅니다.</li>
+          <li><b>저장·요약</b> 맞는 장면은 목록에 담아 두었다가 신고할 때 요약이나 화면 이미지로 내보냅니다.</li>
         </ol>
-        <p class="note">이 도구는 <b>녹화된 영상에서 장면을 찾아 주는 도구</b>입니다. 사건을 실시간으로 알려 주지 않으며, 결과는 비슷한 순서의 후보이므로 실제 사건 여부는 영상을 직접 확인해야 합니다.</p>
+        <p class="note">이 도구는 <b>녹화된 영상에서 장면을 찾아 주는 사후 확인용 도구</b>입니다. 실시간 감지·출동을 하지 않으므로 기존 보안 서비스를 대신하지 않고, 일이 생긴 뒤 영상을 확인하는 수고를 덜어 줍니다. 결과는 비슷한 순서의 후보이므로 실제 사건 여부는 영상을 직접 확인해야 합니다.</p>
       </div>
     </section>
 
@@ -174,10 +174,10 @@
         <button type="button" class="btn sm" id="clearTray" disabled>모두 지우기</button>
       </div>
     </div>
-    <p id="trayEmpty" class="empty">맞다고 판단한 장면을 <b>저장</b>해 두면 여기에 모입니다. 영상 이름과 시각이 요약에 들어가므로 신고·보험 청구 자료를 정리할 때 쓸 수 있습니다.</p>
+    <p id="trayEmpty" class="empty">맞다고 판단한 장면을 <b>저장</b>해 두면 여기에 모입니다. 영상 이름과 시각이 요약에 들어가므로 경찰 신고·보험 청구 자료를 정리할 때 쓸 수 있습니다.</p>
     <ul id="trayList"></ul>
     <p id="trayMsg" class="hint" role="status" aria-live="polite"></p>
-    <p class="note small">시각은 영상 파일 안의 재생 시간이며 실제 시계 시각과 다를 수 있습니다. 저장한 목록은 이 브라우저에만 보관됩니다. 영상에는 사람의 얼굴과 개인정보가 포함될 수 있으니 필요한 기관에만 제공하세요.</p>
+    <p class="note small">시각은 영상 파일 안의 재생 시간이며 실제 시계 시각과 다를 수 있습니다. 저장한 목록은 이 브라우저에만 보관됩니다. 영상에는 손님의 얼굴 등 개인정보가 담겨 있으니 SNS·매장 게시 등으로 공개하지 말고, 경찰 신고처럼 필요한 기관에만 제공하세요.</p>
   </section>
 </main>
 
