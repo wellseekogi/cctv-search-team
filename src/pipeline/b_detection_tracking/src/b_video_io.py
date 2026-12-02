@@ -83,6 +83,7 @@ class CCTVFrameReader:
         first_pts = None
         with av.open(str(self.video_path_for(manifest))) as container:
             stream = container.streams.video[0]
+            stream.thread_type = "AUTO"
             for index, frame in enumerate(container.decode(stream)):
                 if frame.pts is not None and frame.time_base is not None:
                     pts = float(frame.pts * frame.time_base)

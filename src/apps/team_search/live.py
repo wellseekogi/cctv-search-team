@@ -35,6 +35,8 @@ from . import live_pixel
 
 
 SearchVersion = Literal["original", "b_t8", "pixel"]
+DEFAULT_MAX_CLIP_MIB = 16 * 1024
+MAX_CLIP_SECONDS = 24 * 60 * 60
 
 UI_ROOT = Path(__file__).resolve().parent.parent / "ui"
 
@@ -56,6 +58,8 @@ class Search(BaseModel):
 
 def create_app(args):
     generation = threading.Lock()
+    max_clip_mib = getattr(args, "max_clip_mib", None) or DEFAULT_MAX_CLIP_MIB
+    max_clip_bytes = max_clip_mib * 1024 * 1024
 
     @asynccontextmanager
     async def lifespan(app):
@@ -136,8 +140,11 @@ def create_app(args):
             with path.open("wb") as output:
                 async for chunk in request.stream():
                     size += len(chunk)
-                    if size > 128 * 1024 * 1024:
-                        raise HTTPException(413, "구간당 최대 128 MiB입니다.")
+                    if size > max_clip_bytes:
+                        limit_label = (f"{max_clip_mib // 1024} GiB"
+                                       if max_clip_mib >= 1024 and max_clip_mib % 1024 == 0
+                                       else f"{max_clip_mib} MiB")
+                        raise HTTPException(413, f"영상 파일은 최대 {limit_label}입니다.")
                     digest.update(chunk)
                     output.write(chunk)
             if not size:
@@ -302,7 +309,9 @@ def create_app(args):
     @app.get("/ui/config.js")
     def ui_config():
         script = (UI_ROOT / "config.js").read_text(encoding="utf-8")
-        script += '\nwindow.UI_CONFIG.search_versions = true;'
+        script += "\nwindow.UI_CONFIG.search_versions = true;"
+        script += f"\nwindow.UI_CONFIG.clip_max_bytes = {max_clip_bytes};"
+        script += f"\nwindow.UI_CONFIG.clip_max_seconds = {MAX_CLIP_SECONDS};"
         if app.state.full:
             script += '\nwindow.UI_CONFIG.default_gallery = "gallery_all";'
         return Response(script, media_type="application/javascript", headers={"Cache-Control": "no-cache"})
@@ -320,6 +329,7 @@ if __name__ == "__main__":
     parser.add_argument("--embedding-config", type=Path, default=ROOT / "configs/embedding/embedding.siglip2.yaml")
     parser.add_argument("--model-root", type=Path)
     parser.add_argument("--device", choices=("cpu", "cuda", "auto"))
+    parser.add_argument("--max-clip-mib", type=int, default=DEFAULT_MAX_CLIP_MIB, help="단일 업로드 영상 최대 크기(MiB)")
     args = parser.parse_args()
     args.full = args.store is None
     args.store = args.store or ROOT / "runs/live"

@@ -6,7 +6,7 @@ from pathlib import Path
 import av
 import numpy as np
 
-from sampling.frame_state import propose_windows
+from sampling.frame_state import pixel_window_budget, propose_windows
 
 
 class FrameStateTests(unittest.TestCase):
@@ -120,3 +120,42 @@ class FrameStateTests(unittest.TestCase):
                 rows = interval_rows(path, dict(movie, time_source=mode), [], 10, False)
                 self.assertEqual(rows[-1]["frame_indices"][-1], 8)
                 self.assertEqual(rows[-1]["frame_times_ms"][-1], expected_end)
+
+    def test_pixel_window_budget_scales_after_five_minutes(self):
+        self.assertEqual(pixel_window_budget(60), 30)
+        self.assertEqual(pixel_window_budget(300.333), 30)
+        self.assertEqual(pixel_window_budget(600), 60)
+        self.assertEqual(pixel_window_budget(1200), 120)
+        self.assertEqual(pixel_window_budget(86400), 720)
+
+    def test_long_video_pixel_attention_preserves_late_quiet_slice_activity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "overnight.mkv"
+            with av.open(str(path), "w") as dst:
+                stream = dst.add_stream("ffv1", rate=2)
+                stream.width, stream.height = 128, 96
+                stream.pix_fmt = "gray"
+                # 720 s (12 min): busy first 5 min, idle middle 5 min, one subtle event at 660 s.
+                for i in range(1440):
+                    sec = i / 2
+                    pixels = np.full((96, 128), 30, dtype=np.uint8)
+                    if sec < 280 and int(sec) % 6 in (0, 1):
+                        pixels[16:64, 16:80] = 240
+                    elif 659.5 <= sec <= 661.0:
+                        pixels[48:80, 80:112] = 150
+                    frame = av.VideoFrame.from_ndarray(pixels, format="gray")
+                    frame.time_base = Fraction(1, 2)
+                    frame.pts = i
+                    for packet in stream.encode(frame):
+                        dst.mux(packet)
+                for packet in stream.encode():
+                    dst.mux(packet)
+
+            windows = propose_windows(path, budget=pixel_window_budget(720), pixel_attention=True)
+            self.assertGreater(len(windows), 30)
+            self.assertTrue(all(a.end_sec <= b.start_sec for a, b in zip(windows, windows[1:])))
+            self.assertTrue(any(w.start_sec <= 660 < w.end_sec and w.source != "keepalive" for w in windows))
+            settled_idle = [w for w in windows if 400 <= w.start_sec and w.end_sec <= 600]
+            self.assertGreaterEqual(len(settled_idle), 1)
+            self.assertLessEqual(len(settled_idle), 5)
+            self.assertTrue(all(w.source == "keepalive" for w in settled_idle))

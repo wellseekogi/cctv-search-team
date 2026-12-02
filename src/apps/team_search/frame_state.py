@@ -12,7 +12,7 @@ from filelock import FileLock
 from embedding.contracts import check_vectors, digest, file_sha256, read_jsonl, write_json, write_jsonl
 from integrations.f_metadata import image_exclusions
 import sampling.frame_state
-from sampling.frame_state import propose_windows
+from sampling.frame_state import pixel_window_budget, propose_windows
 from team_search.baseline import source_video
 
 
@@ -54,7 +54,9 @@ def encode_windows(path, rows, encoder, batch_size, *, pixel_attention=False, th
         slots.clear()
 
     with av.open(str(path)) as container:
-        for index, frame in enumerate(container.decode(video=0)):
+        stream = container.streams.video[0]
+        stream.thread_type = "AUTO"
+        for index, frame in enumerate(container.decode(stream)):
             if index not in needed:
                 continue
             image = frame.to_image()
@@ -130,7 +132,7 @@ def gallery(metadata, data_root, cache, datasets, split, rate, encoder, batch_si
             path = source_video(metadata, data_root, video)
             exclusions = image_exclusions(queries, dict(video, f_video_id=video["video_id"]))
             duration = video["available_end_ms"] - video["available_start_ms"]
-            budget = 30 if pixel_attention else max(1, round(duration * rate / 60000))
+            budget = pixel_window_budget(duration / 1000) if pixel_attention else max(1, round(duration * rate / 60000))
             part, embedding, folder = cached_windows(path, video, exclusions, budget, uniform, cache,
                                                    encoder, batch_size, pixel_attention=pixel_attention)
             rows.extend(part)

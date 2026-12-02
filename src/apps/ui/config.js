@@ -10,8 +10,8 @@ window.UI_CONFIG = {
   image_max_bytes: 5000000,
   image_max_pixels: 16000000,
   image_min_side_px: 32,
-  clip_max_bytes: 128 * 1024 * 1024,  // 영상 등록(live): 서버 상한과 같게 맞춘다
-  clip_max_seconds: 120,
+  clip_max_bytes: 16 * 1024 * 1024 * 1024, // 영상 등록(live): 서버 상한(16 GiB)과 같게 맞춘다
+  clip_max_seconds: 24 * 60 * 60,          // 최대 24시간 녹화본 지원
   mock_delay_ms: 400,                 // 가짜 API의 응답 지연
   mock_video_url: "",                 // mock 모드에서 쓸 로컬 영상(없으면 화면에서 파일 선택)
   // 검색창 아래에 보여 줄 예시 질문. 무인매장 점주 상황 기준.

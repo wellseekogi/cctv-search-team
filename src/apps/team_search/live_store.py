@@ -9,6 +9,8 @@ from pathlib import Path
 
 from embedding.contracts import file_sha256, read_jsonl, within
 from rag.engine import FrameRecommender
+from sampling.frame_state import pixel_window_budget
+from .frame_state import cached_windows
 from .live_input import process_segment
 
 
@@ -22,6 +24,7 @@ class LiveStore:
         self.encoder_lock = threading.Lock()
         self.catalog = {}
         self.b_t8 = {}
+        self.progress = {}
         self.wake, self.stop = threading.Event(), threading.Event()
         with closing(self.connect()) as db, db:
             db.execute("""CREATE TABLE IF NOT EXISTS jobs (
@@ -66,40 +69,61 @@ class LiveStore:
 
     def status(self):
         with closing(self.connect()) as db:
-            return [dict(row) for row in db.execute(
+            rows = [dict(row) for row in db.execute(
                 "SELECT * FROM jobs WHERE state != 'archived' ORDER BY rowid DESC LIMIT 32")]
+        for row in rows:
+            if row["state"] == "processing" and row["id"] in self.progress:
+                row["progress"] = self.progress[row["id"]]
+        return rows
 
     def process(self, job):
         key, kind = job["id"], job["kind"]
         final = self.root / "indexes" / key
-        if not final.exists():
-            with tempfile.TemporaryDirectory(dir=final.parent) as temp:
-                stage = Path(temp) / "segment"
-                stage.mkdir()
-                source = (self.root / "uploads" / key if kind == "clip"
-                          else within(self.root / "inbox", job["name"]))
-                with self.encoder_lock:
-                    counts = process_segment(kind, key, job["name"], source, stage, self.config, self.encoder)
-                if kind == "clip":
-                    # Use a hard link when possible so replay survives queue cleanup.
-                    target = stage / "input" / source.name
-                    try:
-                        target.hardlink_to(source)
-                    except OSError:
-                        shutil.copyfile(source, target)
-                elif kind in ("handoff", "b_t8"):
-                    for row in read_jsonl(stage / "manifest.jsonl"):
-                        relative = row["relative_path"]
-                        target = within(stage / "input", relative)
-                        target.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copyfile(within(source, relative), target)
-                        if file_sha256(target) != row["file_sha256"]:
-                            raise ValueError("인계 영상이 처리 도중 변경됐습니다.")
-                (stage / "counts.json").write_text(json.dumps(counts), encoding="utf-8")
-                stage.rename(final)
-        counts = json.loads((final / "counts.json").read_text(encoding="utf-8"))
-        self.load(key, kind)
-        return counts
+        try:
+            if not final.exists():
+                self.progress[key] = "영상 스캔 준비 중"
+                with tempfile.TemporaryDirectory(dir=final.parent) as temp:
+                    stage = Path(temp) / "segment"
+                    stage.mkdir()
+                    source = (self.root / "uploads" / key if kind == "clip"
+                              else within(self.root / "inbox", job["name"]))
+                    with self.encoder_lock:
+                        counts = process_segment(
+                            kind, key, job["name"], source, stage, self.config, self.encoder,
+                            on_progress=lambda text: self.progress.__setitem__(key, text),
+                        )
+                    if kind == "clip":
+                        # Use a hard link when possible so replay survives queue cleanup.
+                        target = stage / "input" / source.name
+                        try:
+                            target.hardlink_to(source)
+                        except OSError:
+                            shutil.copyfile(source, target)
+                    elif kind in ("handoff", "b_t8"):
+                        for row in read_jsonl(stage / "manifest.jsonl"):
+                            relative = row["relative_path"]
+                            target = within(stage / "input", relative)
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copyfile(within(source, relative), target)
+                            if file_sha256(target) != row["file_sha256"]:
+                                raise ValueError("인계 영상이 처리 도중 변경됐습니다.")
+                    (stage / "counts.json").write_text(json.dumps(counts), encoding="utf-8")
+                    stage.rename(final)
+            if kind == "clip":
+                video = read_jsonl(final / "manifest.jsonl")[0]
+                duration_ms = video["available_end_ms"] - video["available_start_ms"]
+                if duration_ms >= 4000:
+                    self.progress[key] = "픽셀 구간 색인 중"
+                    batch = self.config["batch_size_gpu" if self.encoder.device.startswith("cuda") else "batch_size_cpu"]
+                    target_path = within(final / "input", video["relative_path"])
+                    with self.encoder_lock:
+                        cached_windows(target_path, video, [], pixel_window_budget(duration_ms / 1000), False,
+                                       self.root / "pixel-cache", self.encoder, batch, pixel_attention=True)
+            counts = json.loads((final / "counts.json").read_text(encoding="utf-8"))
+            self.load(key, kind)
+            return counts
+        finally:
+            self.progress.pop(key, None)
 
     def run(self):
         while not self.stop.is_set():

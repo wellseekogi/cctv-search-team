@@ -23,7 +23,10 @@ if (!window.UI_CONFIG.mock) {
       name.textContent = job.name;
       const state = document.createElement("span");
       state.className = "st " + job.state;
-      state.textContent = (stages[job.state] || job.state) + (job.state === "ready" ? ` · 장면 ${job.vectors}개 저장` : "");
+      const detail = job.state === "ready"
+        ? ` · 장면 ${job.vectors}개 저장`
+        : (job.state === "processing" && job.progress ? ` · ${job.progress}` : "");
+      state.textContent = (stages[job.state] || job.state) + detail;
       row.append(name, state);
       if (job.error) { const e = document.createElement("span"); e.className = "err"; e.textContent = job.error; row.append(e); }
       return row;
@@ -86,11 +89,15 @@ if (!window.UI_CONFIG.mock) {
     });
   }
 
+  const formatMaxBytes = (b) => (b >= 1024 ** 3 && b % (1024 ** 3) === 0 ? `${b / (1024 ** 3)} GiB` : `${Math.round(b / (1024 ** 2))} MiB`);
+  const formatMaxSeconds = (s) => (s >= 3600 && s % 3600 === 0 ? `${s / 3600}시간` : `${s}초`);
+
   async function sendClip(file) {
     if (!/\.mp4$/i.test(file.name) && file.type !== "video/mp4") throw new Error(`${file.name}: MP4 파일만 올릴 수 있습니다.`);
-    if (file.size > C.clip_max_bytes) throw new Error(`${file.name}: 128 MiB를 넘습니다. 나눠서 올려 주세요.`);
+    if (file.size > C.clip_max_bytes) throw new Error(`${file.name}: 최대 크기(${formatMaxBytes(C.clip_max_bytes)})를 넘습니다.`);
     const d = await clipDuration(file);
-    if (d !== null && d > C.clip_max_seconds) throw new Error(`${file.name}: ${Math.round(d)}초입니다. ${C.clip_max_seconds}초 이하로 나눠서 올려 주세요.`);
+    if (C.clip_max_seconds > 0 && d !== null && d > C.clip_max_seconds)
+      throw new Error(`${file.name}: ${Math.round(d)}초입니다. 최대 ${formatMaxSeconds(C.clip_max_seconds)} 이하 영상만 올릴 수 있습니다.`);
     const response = await fetch("/api/events/clip?name=" + encodeURIComponent(file.name), { method: "POST", body: file });
     let result = {};
     try { result = await response.json(); } catch { /* 본문 없음 */ }

@@ -74,7 +74,10 @@ def test_live_versions_use_separate_indexes_for_the_same_video(monkeypatch, shor
         raise AssertionError(f"{job_id} did not finish")
 
     with TestClient(live.create_app(args), base_url="http://127.0.0.1") as client:
-        assert 'search_versions = true' in client.get("/ui/config.js").text
+        config_js = client.get("/ui/config.js").text
+        assert "search_versions = true" in config_js
+        assert "clip_max_seconds = 86400" in config_js
+        assert f"clip_max_bytes = {16 * 1024 * 1024 * 1024}" in config_js
         assert client.post("/api/events/clip", content=clip.read_bytes()).status_code == 202
         wait_for(client, "jobs", key)
         query = {"text": "a person", "video_ids": [key]}

@@ -4,6 +4,7 @@ import numpy as np
 
 from embedding.contracts import read_jsonl
 from integrations.f_metadata import image_exclusions
+from sampling.frame_state import pixel_window_budget
 from .frame_state import cached_windows, rank_windows
 
 
@@ -24,7 +25,9 @@ def search(catalog, allowed, vector, args, store, *, full, limit):
             if full:
                 queries = read_jsonl(args.metadata_root / video["dataset"] / "queries.jsonl")
                 exclusions = image_exclusions(queries, video)
-            rows, vectors, folder = cached_windows(path, video, exclusions, 30, False,
+            duration_sec = (video["available_end_ms"] - video["available_start_ms"]) / 1000
+            budget = pixel_window_budget(duration_sec)
+            rows, vectors, folder = cached_windows(path, video, exclusions, budget, False,
                                                    store.root / "pixel-cache", encoder, batch, pixel_attention=True)
             for row in rows:
                 row.update(thumbnail_url=f"/media/pixel/{folder.name}/{row['frame_indices'][1]}/thumbnail",

@@ -153,6 +153,7 @@ class SequentialVideoReader:
         self.container = av.open(str(self.video_path))
         try:
             self.stream = self.container.streams.video[0]
+            self.stream.thread_type = "AUTO"
             self.decoded = enumerate(self.container.decode(self.stream))
         except Exception:
             self.container.close()

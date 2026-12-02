@@ -34,9 +34,13 @@ def select_motion(config, videos, frames, tracks, exclusions, run_id, frame_load
             previous,previous_frame=None,None
             continue
         # Missing/corrupt images are errors, not fabricated zero-motion observations.
-        rgb=frame_loader(f)
-        current=gray_frame(rgb,f)
-        row["rgb_sha256"]=hashlib.sha256(rgb.tobytes()).hexdigest()
+        loaded=frame_loader(f)
+        if isinstance(loaded,tuple) and len(loaded) == 2:
+            current,rgb_sha256=loaded
+        else:
+            current=gray_frame(loaded,f)
+            rgb_sha256=hashlib.sha256(loaded.tobytes()).hexdigest()
+        row["rgb_sha256"]=rgb_sha256
         score=None if previous is None else float(np.mean(np.abs(current-previous),dtype=np.float32))/255.0
         selected=previous is None or score >= threshold
         row.update(motion_score=score,selected_by_motion=selected,
