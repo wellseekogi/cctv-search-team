@@ -13,6 +13,7 @@
 - [C 임베딩과 로컬 RAG](modules/C_MODULE.md)
 - [D 검색 API와 응답 사양](modules/D_RETRIEVAL.md)
 - [D 프레임 추천 연동](modules/D_프레임추천_연동.md)
+- [G 통합 실행기](modules/G_PIPELINE.md)
 - [E 웹 화면](../src/apps/ui/README.md)
 
 ## 인수인계와 검증 기록
@@ -29,4 +30,5 @@
 
 ## 설계 기록
 
+- [G 시각 처리 결정](design/G_DECISION.md)
 - [RAG 에이전트 설계 논의](design/RAG_에이전트_토의.md)
