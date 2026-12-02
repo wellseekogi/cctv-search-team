@@ -3,112 +3,216 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CCTV 영상 검색</title>
-<link rel="stylesheet" href="style.css?v=compare-counts">
+<meta name="color-scheme" content="light dark">
+<title>CCTV 장면 찾기</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>CCTV 장면 검색</h1>
-  <span id="modeBadge" class="badge"></span>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5m0 0L7.5 9.5M12 5l4.5 4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M7 4.5h10a1 1 0 011 1V20l-6-4-6 4V5.5a1 1 0 011-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V6a2 2 0 012-2h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+
+<a class="skip" href="#text">검색창으로 건너뛰기</a>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"><svg><use href="#i-target"/></svg></span>
+    <div>
+      <strong>CCTV 장면 찾기</strong>
+      <span>무인매장·소규모 매장용 · 녹화된 영상에서 장면을 찾아, 그 시점부터 확인합니다</span>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span id="modeBadge" class="pill" role="status"></span>
+    <span class="pill lock" title="영상과 검색어는 이 PC 안에서만 처리되며 외부로 전송하지 않습니다.">
+      <svg aria-hidden="true"><use href="#i-lock"/></svg>이 PC 안에서만 처리
+    </span>
+    <button id="openIngest" class="btn" type="button" hidden>
+      <svg aria-hidden="true"><use href="#i-upload"/></svg>영상 등록
+    </button>
+  </div>
 </header>
 
 <main>
-  <section id="left" aria-label="검색">
-    <div id="ingest" hidden>
-      <h2>영상 입력</h2>
-      <div class="row">
-        <label class="fileButton">영상 구간 올리기<input id="clip" type="file" accept="video/mp4"></label>
-      </div>
-      <small>MP4 구간당 최대 120초 · 128 MiB</small>
-      <small>MEVA 영상 출처: Kitware·IARPA · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
-      <p id="uploadStatus" role="status"></p>
-      <ul id="jobs" aria-label="최근 영상 처리 상태"></ul>
-    </div>
-    <h2>장면에 질문하기</h2>
-    <div id="chat" role="log" aria-label="채팅 기록" aria-live="polite"></div>
+  <section id="searchPanel" class="hero" aria-labelledby="heroTitle">
+    <h1 id="heroTitle">밤사이 매장에서 무슨 일이 있었는지, 영상을 돌려보지 않고 찾아보세요</h1>
+    <p class="lead">몇 시간 분량의 녹화를 처음부터 볼 필요 없이, 찾고 싶은 장면을 말로 설명하거나 사진을 올리면 비슷한 장면 후보를 보여 주고 원본 영상의 그 시점부터 재생합니다.</p>
+
     <form id="form" novalidate>
+      <div class="tabs" role="tablist" aria-label="검색 방법">
+        <button type="button" role="tab" id="tabText" aria-selected="true" aria-controls="textBox">글로 찾기</button>
+        <button type="button" role="tab" id="tabImage" aria-selected="false" aria-controls="imageBox">사진으로 찾기</button>
+      </div>
+
+      <div id="textBox" class="searchbar" role="tabpanel" aria-labelledby="tabText">
+        <svg class="lead-icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="text" type="text" aria-label="찾고 싶은 장면 설명" placeholder="예) 검은 모자를 쓴 사람이 계산대 앞에 서 있는 장면" autocomplete="off" enterkeyhint="search">
+        <span id="textCount" class="count" aria-live="polite"></span>
+        <button id="submit" type="submit" class="btn primary">찾기</button>
+      </div>
+
+      <div id="imageBox" role="tabpanel" aria-labelledby="tabImage" hidden>
+        <label id="dropImage" class="drop">
+          <input id="image" type="file" accept="image/jpeg,image/png">
+          <img id="imagePreview" alt="선택한 참조 사진" hidden>
+          <span class="drop-text"><strong>사진 선택 또는 끌어다 놓기</strong><small>JPEG·PNG, 5MB 이하, 가로·세로 32px 이상. 찾으려는 사람이나 물건이 잘 보이는 사진(예: 다른 카메라에 찍힌 같은 사람)이 좋습니다.</small></span>
+        </label>
+        <button id="submitImage" type="submit" class="btn primary">이 사진과 비슷한 장면 찾기</button>
+      </div>
+
+      <div id="examplesWrap" class="examples">
+        <span>이렇게 물어보세요</span>
+        <div id="examples" role="list"></div>
+      </div>
+
       <div id="searchVersions" hidden>
+        <span>검색 방법</span>
         <div class="row" role="group" aria-label="검색 버전">
-          <button type="button" data-version="original" aria-pressed="true">기존</button>
-          <button type="button" data-version="b_t8" aria-pressed="false">B 객체 개선</button>
-          <button type="button" data-version="pixel" aria-pressed="false">픽셀</button>
+          <button type="button" class="btn sm" data-version="original" aria-pressed="true">기존</button>
+          <button type="button" class="btn sm" data-version="b_t8" aria-pressed="false">B 객체 개선</button>
+          <button type="button" class="btn sm" data-version="pixel" aria-pressed="false">픽셀</button>
+          <button id="compare" type="submit" class="btn sm" hidden>3개 버전 비교</button>
         </div>
       </div>
-      <details><summary>검색 범위</summary>
-      <div class="row">
-        <label>데이터셋(gallery)
-          <select id="gallery">
-            <option value="gallery_dev">gallery_dev</option>
-          </select>
-        </label>
-        <label>영상 범위(video_ids)
-          <input id="videoIds" type="text" placeholder="비우면 전체. 예: v001, v002" autocomplete="off">
-        </label>
-      </div>
-
+      <details class="options">
+        <summary>검색 조건 바꾸기</summary>
+        <div class="grid">
+          <label>검색할 영상 묶음
+            <select id="gallery">
+              <option value="gallery_dev">등록된 영상</option>
+            </select>
+          </label>
+          <label>특정 영상만 (영상 ID)
+            <input id="videoIds" type="text" placeholder="비우면 전체. 예: v001, v002" autocomplete="off">
+          </label>
+          <label>찾는 대상
+            <select id="representation">
+              <option value="combined">장면과 사람 모두</option>
+              <option value="scene">전체 장면</option>
+              <option value="object">사람 중심</option>
+            </select>
+          </label>
+          <label>보여 줄 후보 수
+            <select id="topK">
+              <option value="3">3개</option>
+              <option value="6" selected>6개</option>
+              <option value="12">12개</option>
+              <option value="24">24개</option>
+            </select>
+          </label>
+        </div>
       </details>
-      <div class="tabs" role="tablist">
-        <button type="button" role="tab" id="tabText" aria-selected="true">텍스트</button>
-        <button type="button" role="tab" id="tabImage" aria-selected="false">이미지</button>
-      </div>
-
-      <div id="textBox">
-        <label>질문
-          <input id="text" type="text" placeholder="회색 후드티를 입은 사람이 테이블을 떠나는 장면을 찾아줘" autocomplete="off">
-        </label>
-      </div>
-      <div id="imageBox" hidden>
-        <label>참조 이미지 (JPEG·PNG, 5MB 이하, 가로·세로 32px 이상)
-          <input id="image" type="file" accept="image/jpeg,image/png">
-        </label>
-        <img id="imagePreview" alt="" hidden>
-      </div>
-
-      <div class="row">
-        <label>표현
-          <select id="representation">
-            <option value="combined">장면과 사람</option>
-            <option value="scene">전체 장면</option>
-            <option value="object">사람 박스</option>
-          </select>
-        </label>
-        <label>top_k (1~50)
-          <input id="topK" type="number" min="1" max="50" value="3">
-        </label>
-        <button id="submit" type="submit">보내기</button>
-        <button id="compare" type="submit" hidden>3개 버전 비교</button>
-      </div>
     </form>
 
     <div id="status" role="status" aria-live="polite"></div>
-    <table id="comparison" hidden>
-      <caption>버전 비교 결과</caption>
-      <thead><tr><th scope="col">버전</th><th scope="col">후보</th><th scope="col">검색 시간</th><th scope="col">결과</th></tr></thead>
-      <tbody></tbody>
-    </table>
-    <div id="meta"></div>
-    <ol id="results"></ol>
   </section>
 
-  <section id="right" aria-label="원본 재생">
-    <h2>원본 영상</h2>
-    <div id="stage">
-      <video id="video" controls playsinline preload="metadata"></video>
-      <canvas id="overlay"></canvas>
-      <div id="stageEmpty">결과를 선택하면 원본 영상이 여기에 표시됩니다.</div>
+  <div id="workspace">
+    <section id="resultsPanel" aria-labelledby="resultsTitle">
+      <div class="panel-head">
+        <h2 id="resultsTitle">찾은 장면 <span id="count"></span></h2>
+        <small id="meta"></small>
+      </div>
+      <table id="comparison" hidden>
+        <caption>버전 비교 결과</caption>
+        <thead><tr><th scope="col">버전</th><th scope="col">후보</th><th scope="col">검색 시간</th><th scope="col">결과</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="assistant" class="assistant" hidden></p>
+      <ol id="results" aria-label="검색 결과 목록"></ol>
+      <div id="intro" class="intro">
+        <h3>사용 순서</h3>
+        <ol>
+          <li><b>설명하기</b> 사람의 옷차림·들고 있는 물건·행동을 적어 보세요. (예: 가방에 물건을 담는 사람)</li>
+          <li><b>후보 확인</b> 후보를 누르면 원본 영상이 그 시각으로 이동합니다.</li>
+          <li><b>저장·요약</b> 맞는 장면은 목록에 담아 두었다가 신고할 때 요약이나 화면 이미지로 내보냅니다.</li>
+        </ol>
+        <p class="note">이 도구는 <b>녹화된 영상에서 장면을 찾아 주는 사후 확인용 도구</b>입니다. 실시간 감지·출동을 하지 않으므로 기존 보안 서비스를 대신하지 않고, 일이 생긴 뒤 영상을 확인하는 수고를 덜어 줍니다. 결과는 비슷한 순서의 후보이므로 실제 사건 여부는 영상을 직접 확인해야 합니다.</p>
+      </div>
+    </section>
+
+    <section id="playerPanel" aria-labelledby="playerTitle">
+      <div class="panel-head"><h2 id="playerTitle">원본 영상</h2><small id="nowPlaying"></small></div>
+      <div id="stage">
+        <video id="video" controls playsinline preload="metadata"></video>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+        <div id="stageEmpty">후보를 선택하면 원본 영상이 그 시각으로 이동합니다.</div>
+      </div>
+      <p id="stageHint" class="hint" aria-live="polite"></p>
+
+      <div class="toolbar" role="toolbar" aria-label="재생 이동">
+        <div class="group">
+          <button type="button" class="btn sm" id="back10" disabled aria-label="10초 뒤로">−10초</button>
+          <button type="button" class="btn sm" id="back1" disabled aria-label="1초 뒤로">−1초</button>
+          <button type="button" class="btn sm" id="fwd1" disabled aria-label="1초 앞으로">+1초</button>
+          <button type="button" class="btn sm" id="fwd10" disabled aria-label="10초 앞으로">+10초</button>
+        </div>
+        <div class="group">
+          <button type="button" class="btn sm" id="jumpHit" disabled><svg aria-hidden="true"><use href="#i-target"/></svg>찾은 시각으로</button>
+          <button type="button" class="btn sm" id="playSegment" disabled><svg aria-hidden="true"><use href="#i-play"/></svg>이 구간 재생</button>
+        </div>
+        <div class="group">
+          <button type="button" class="btn sm accent" id="saveMoment" disabled><svg aria-hidden="true"><use href="#i-bookmark"/></svg>이 장면 저장</button>
+          <button type="button" class="btn sm" id="snapshot" disabled><svg aria-hidden="true"><use href="#i-camera"/></svg>화면 이미지 저장</button>
+        </div>
+      </div>
+
+      <div id="playerBar">
+        <label id="mockFile" class="btn sm" hidden>로컬 영상 선택 (예시 화면용)
+          <input id="mockVideo" type="file" accept="video/mp4,video/webm,video/*">
+        </label>
+      </div>
+
+      <details class="tech">
+        <summary>기술 정보</summary>
+        <dl id="info"></dl>
+      </details>
+    </section>
+  </div>
+
+  <section id="tray" aria-labelledby="trayTitle">
+    <div class="panel-head">
+      <h2 id="trayTitle">확인한 장면 <span id="trayCount"></span></h2>
+      <div class="group">
+        <button type="button" class="btn sm" id="copySummary" disabled><svg aria-hidden="true"><use href="#i-copy"/></svg>요약 복사</button>
+        <button type="button" class="btn sm" id="downloadCsv" disabled><svg aria-hidden="true"><use href="#i-download"/></svg>표(CSV) 저장</button>
+        <button type="button" class="btn sm" id="clearTray" disabled>모두 지우기</button>
+      </div>
     </div>
-    <div id="playerBar">
-      <button id="playSegment" type="button" disabled>구간 재생</button>
-      <label id="mockFile" hidden>로컬 영상 선택(mock)
-        <input id="mockVideo" type="file" accept="video/mp4,video/*">
-      </label>
-    </div>
-    <dl id="info"></dl>
+    <p id="trayEmpty" class="empty">맞다고 판단한 장면을 <b>저장</b>해 두면 여기에 모입니다. 영상 이름과 시각이 요약에 들어가므로 경찰 신고·보험 청구 자료를 정리할 때 쓸 수 있습니다.</p>
+    <ul id="trayList"></ul>
+    <p id="trayMsg" class="hint" role="status" aria-live="polite"></p>
+    <p class="note small">시각은 영상 파일 안의 재생 시간이며 실제 시계 시각과 다를 수 있습니다. 저장한 목록은 이 브라우저에만 보관됩니다. 영상에는 손님의 얼굴 등 개인정보가 담겨 있으니 SNS·매장 게시 등으로 공개하지 말고, 경찰 신고처럼 필요한 기관에만 제공하세요.</p>
   </section>
 </main>
 
+<dialog id="ingestDialog" aria-labelledby="ingestTitle">
+  <form method="dialog" class="dlg-head">
+    <h2 id="ingestTitle">영상 등록</h2>
+    <button class="btn icon" aria-label="닫기"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </form>
+  <label id="dropClip" class="drop">
+    <input id="clip" type="file" accept="video/mp4" multiple>
+    <span class="drop-text"><strong>MP4 영상 선택 또는 끌어다 놓기</strong>
+      <small>한 번에 최대 120초 · 128 MiB. 더 긴 녹화는 나눠서 올려 주세요. 같은 파일은 자동으로 한 번만 처리합니다.</small></span>
+  </label>
+  <p id="uploadStatus" role="status" aria-live="polite"></p>
+  <h3>처리 상태</h3>
+  <ul id="jobs" aria-label="최근 영상 처리 상태"></ul>
+  <small class="note small">MEVA 영상 출처: Kitware·IARPA · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
+</dialog>
+
 <script src="config.js"></script>
-<script src="app.js?v=query-similarity"></script>
-<script src="live.js?v=compare-counts"></script>
+<script src="app.js"></script>
+<script src="live.js"></script>
 </body>
 </html>
