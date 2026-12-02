@@ -36,7 +36,7 @@ py -3.11 -m venv .venv
 .\.venv-siglip2\Scripts\python.exe -m tools.verify_embedding --config configs/embedding/embedding.clip.yaml --output runs/my-clip-check
 ```
 
-검증 도구는 실제 모델로 cold·warm·empty 인덱스와 이미지 2장·영어/한국어 문장 4개를 생성합니다. 출력 경로는 매번 새 이름을 지정합니다. CLIP은 512차원, 현재 SigLIP2는 768차원입니다. Git에는 코드와 설정을 저장하고, 가중치·캐시·실행 폴더·가상환경은 제외합니다. 브랜치 전환과 실험 절차는 `docs/모델_버전관리.md`에 있습니다.
+검증 도구는 실제 모델로 cold·warm·empty 인덱스와 이미지 2장·영어/한국어 문장 4개를 생성합니다. 출력 경로는 매번 새 이름을 지정합니다. CLIP은 512차원, 현재 SigLIP2는 768차원입니다. Git에는 코드와 설정을 저장하고, 가중치·캐시·실행 폴더·가상환경은 제외합니다. 브랜치 전환과 실험 절차는 `docs/guides/모델_버전관리.md`에 있습니다.
 
 SigLIP2 가중치는 `models/siglip2-base-224/75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2/model.safetensors`에, CLIP은 `models/ViT-B-32.pt`에 보관합니다. SigLIP2 가중치 크기는 1,500,800,904바이트이며 처음 없을 때 공식 저장소에서 지정 리비전의 파일을 내려받고 SHA256을 확인합니다. 두 모델의 가중치는 소스 ZIP에서 제외합니다.
 
@@ -124,7 +124,7 @@ SigLIP2의 precision=auto는 CUDA에서 FP16, CPU에서 FP32입니다. `embeddin
 
 자동검사는 경계·소수 좌표 crop, 빈 입력, 프레임 불일치, 입력 해시/경로, 캐시 손상/무효화, 재시도, OOM 주입, 잘못된 벡터, 행 대응과 결과 손상을 확인합니다. 실제 CLIP 검증은 `tools.verify_embedding`에서 별도로 수행합니다. 검사 입력·기대값·실측값·PASS·확인자는 실행 폴더의 `verification_report.json`에 기록합니다.
 
-`docs/C_검증결과.md`와 `docs/C_인수인계.md`는 2026-11-03 CLIP 기준선의 기록입니다. 새 브랜치와 실행 결과는 `docs/모델_버전관리.md`를 확인합니다. 실제 CCTV와 B 디코더, A 최종 samples 연결·1분 영상 성능 측정·다른 팀원의 인수 실행은 해당 입력이 준비되면 수행해야 합니다.
+`docs/verification/C_검증결과.md`와 `docs/handoffs/C_인수인계.md`는 2026-11-03 CLIP 기준선의 기록입니다. 새 브랜치와 실행 결과는 `docs/guides/모델_버전관리.md`를 확인합니다. 실제 CCTV와 B 디코더, A 최종 samples 연결·1분 영상 성능 측정·다른 팀원의 인수 실행은 해당 입력이 준비되면 수행해야 합니다.
 
 참조: [최종 명세서의 CLIP 공식 구현](https://github.com/openai/CLIP/tree/d05afc436d78f1c48dc0dbf8e5980a9d471f35f6).
 

@@ -55,7 +55,7 @@ B 담당 출력의 경우 `runs/live/inbox/<batch>/` 안에 dev manifest.jsonl, 
 | F · JunHan-K | VIRAT·MEVA 데이터와 평가 | PR #2 · `5da44de` |
 | G | 통합 실행·실험·납품 | 별도 제출 브랜치 미확인. 이 통합본에서 로컬 실행·검증 연결 |
 
-2026-11-21 기준 제출 내역입니다. C의 원래 모듈 안내는 [C 모듈 문서](docs/C_MODULE.md)에 있습니다.
+2026-11-21 기준 제출 내역입니다. C의 원래 모듈 안내는 [C 모듈 문서](docs/modules/C_MODULE.md)에 있습니다.
 
 ## 한 번만 질의하기
 
@@ -83,9 +83,11 @@ B 산출물을 직접 쓰면 성공적으로 디코딩한 프레임은 전체 �
 .\run-search.cmd ask --index runs/b-dev --top-k 5 --question "사람이 걸어가는 장면을 찾아줘"
 ```
 
-인덱스 생성 시 새 출력 경로를 지정하세요. `ask --representation scene`으로 장면을, `ask --representation object`로 객체를 골라 검색할 수 있습니다. 위 실행기는 SigLIP2 순위를 반환합니다. C의 Qwen 기반 안내 문장과 HTTP API는 별도 [프레임 추천 연동 안내](docs/D_프레임추천_연동.md)에 있습니다.
+인덱스 생성 시 새 출력 경로를 지정하세요. `ask --representation scene`으로 장면을, `ask --representation object`로 객체를 골라 검색할 수 있습니다. 위 실행기는 SigLIP2 순위를 반환합니다. C의 Qwen 기반 안내 문장과 HTTP API는 별도 [프레임 추천 연동 안내](docs/modules/D_프레임추천_연동.md)에 있습니다.
 
 ## 저장소 구조
+
+설치·실행, 모듈 명세, 인수인계와 검증 기록은 [문서 목록](docs/README.md)에서 찾을 수 있습니다.
 
 | 경로 | 역할 |
 |---|---|
@@ -96,7 +98,7 @@ B 산출물을 직접 쓰면 성공적으로 디코딩한 프레임은 전체 �
 | `data/`, `fixtures/` | 데이터셋 메타데이터·B 임시 인계 목록과 테스트 입력 |
 | `evaluation/`, `tests/`, `tools/`, `docs/` | 평가, 자동 검사, 운영 도구, 실행 안내 |
 
-[D 단독 API 실행](docs/D_QUICKSTART.md) · [D 입력·응답 사양](docs/D_RETRIEVAL.md) · [E 웹 화면](src/apps/ui/README.md)
+[D 단독 API 실행](docs/guides/D_QUICKSTART.md) · [D 입력·응답 사양](docs/modules/D_RETRIEVAL.md) · [E 웹 화면](src/apps/ui/README.md)
 
 ## 브랜치와 병합
 
@@ -143,4 +145,4 @@ API 키·비밀번호·`.env`, 원본 CCTV 영상·개인정보, 모델 가중�
 
 ## A 샘플링 및 B/F 연동
 
-[A 실행·입력·검증 안내](docs/A_SAMPLING.md)를 확인하세요. B/F 자료는 외부 경로로 지정하며 대량 실행 결과는 Git에 포함하지 않습니다.
+[A 실행·입력·검증 안내](docs/modules/A_SAMPLING.md)를 확인하세요. B/F 자료는 외부 경로로 지정하며 대량 실행 결과는 Git에 포함하지 않습니다.

@@ -2,7 +2,7 @@
 
 ## E 화면에서 실제 AVI 변환본 재생하기
 
-저장소 루트에서 [공통 의존성](../README.md#전체-영상-검색)을 설치한 뒤 다음 명령을 실행합니다.
+저장소 루트에서 [공통 의존성](../../README.md#전체-영상-검색)을 설치한 뒤 다음 명령을 실행합니다.
 
 ```powershell
 python -m tools.prepare_d_playback
@@ -16,16 +16,16 @@ python -m api --config configs/retrieval/d-avi-playback.yaml --port 8012
 - 최초 실행은 공개 원본 약 143 MB를 다운로드하여 팀 목록의 SHA-256을 확인합니다. 원본 위치는 `.cache/meva-demo/G421.avi`입니다.
 - 팀의 `team_search.demo.make_demo`가 원본의 258.4초부터 262.4초 직전까지를 H.264 MP4(30 fps, 960×536)로 변환합니다. 주석 좌표도 이 해상도에 맞춥니다.
 - 재생 파일은 `runs/d-avi-playback/G421-m0222.mp4`에 생성됩니다. 원본 및 변환본은 각 PC에서 준비하며, 재실행 시 생성된 폴더를 재사용합니다.
-- 출처는 Kitware Inc. 및 IARPA의 MEVA KF1이며 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)으로 제공됩니다. 원본·주석 링크와 해시는 [데이터 목록](../data/meva/data_inventory.csv)에 있습니다.
+- 출처는 Kitware Inc. 및 IARPA의 MEVA KF1이며 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)으로 제공됩니다. 원본·주석 링크와 해시는 [데이터 목록](../../data/meva/data_inventory.csv)에 있습니다.
 
 저장된 CCTV 인덱스에서 텍스트·이미지 질의로 트랙을 찾고, 대표 시각과 재생 구간을 붙여 API 로 제공합니다.
 안내서(버전 5.0) D 1~D 4 를 구현했습니다. 코드는 `src/search/retrieval/`과 `src/apps/api/`에 있습니다.
 
-> **11월 21일 통합 검증**에서 `configs/retrieval/retrieval.meva-eval.yaml`로 실제 SigLIP2, C의 768차원 인덱스, B의 예측 트랙과 F의 평가 질의를 연결했습니다. 한국어 12건·영어 12건·이미지 5건을 D API에서 채점했습니다. 아래 손계산 예제와 8절은 최초 제출 시점 기록입니다. [실측 결과와 실행 방법](../evaluation/reports/2026-11-21-meva/README.md)
+> **11월 21일 통합 검증**에서 `configs/retrieval/retrieval.meva-eval.yaml`로 실제 SigLIP2, C의 768차원 인덱스, B의 예측 트랙과 F의 평가 질의를 연결했습니다. 한국어 12건·영어 12건·이미지 5건을 D API에서 채점했습니다. 아래 손계산 예제와 8절은 최초 제출 시점 기록입니다. [실측 결과와 실행 방법](../../evaluation/reports/2026-11-21-meva/README.md)
 
 ## 1. 설치와 실행
 
-[설치·실행과 요청 예제](D_QUICKSTART.md)를 확인합니다.
+[설치·실행과 요청 예제](../guides/D_QUICKSTART.md)를 확인합니다.
 
 exit code 는 정상 0, 입력·검사 오류 2, 내부 오류 1 입니다(G 5).
 
