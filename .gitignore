@@ -16,6 +16,8 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 *.egg-info/
+# Root-level Python TemporaryDirectory output from tests (tmp + 8 characters)
+/tmp????????/
 
 # Model weights, private media, and generated outputs
 models/

@@ -2,6 +2,25 @@
 
 **11월 21일 통합 평가**에서 MEVA 평가 영상 2개의 전체 시간대를 4초 간격으로 검색했을 때 한국어·영어 모두 상위 5개에 정답 장면이 든 질의는 6/12였습니다. D의 인물 추적 API는 같은 영상의 첫 10초에서 정답 사람 박스까지 3/12를 찾았습니다. [질의 유형별 결과와 재현 방법](evaluation/reports/2026-11-21-meva/README.md)
 
+## 설치 및 실행
+
+저장소 루트에서 Python 3.11 가상환경을 만듭니다. 아래는 Windows CPU 설치 명령입니다. CUDA 환경은 CPU 휠 설치 명령 대신 장비에 맞는 PyTorch 2.7.1과 torchvision 0.22.1 CUDA 휠을 먼저 설치하세요.
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cpu
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+`requirements.txt`는 런타임·테스트 의존성과 저장소 코드(`-e .`)를 함께 설치합니다. 기존 가상환경을 활성화했다면 같은 환경에서 `python -m pip install -r requirements.txt`를 실행하세요.
+
+```powershell
+.\run-search.cmd
+.\run-live.cmd
+```
+
+`run-search.cmd`는 터미널 검색을 시작합니다. `run-live.cmd`로 웹 서버를 시작하고 준비가 끝나면 [웹 화면](http://127.0.0.1:8780/ui/)을 여세요. 활성화한 가상환경을 직접 사용하려면 각각 `python -m team_search`와 `python -m team_search.live`를 실행하세요.
+
 ## 전체 영상 검색
 
 프레임 상태 가설을 시험하려면 `run-search.cmd events --dataset meva --split eval --question "체육관에서 두 사람이 포옹하는 장면"`을 실행하세요. 원본에서 활동 영역과 2~4초 구간을 선정하고, 검색 결과에 시작·종료 시각을 표시합니다. [기존 B→A와의 정확도 비교 및 재현 방법](evaluation/reports/2026-11-22-frame-state/README.md)
@@ -18,24 +37,7 @@
 
 기본 검색은 F 목록의 MEVA 6개와 VIRAT 11개를 읽습니다. 영상마다 B의 200ms 사람 관측에 A의 `configs/sampling/person/hybrid.yaml`을 실행한 뒤, C가 A의 `samples.jsonl`에 있는 장면과 사람 crop만 임베딩합니다. 질문은 dev·eval 양쪽의 완성된 인덱스에서 검색하며 영상 전체를 통틀어 상위 K개를 반환합니다. 평가 점수 산출에는 기존 분할별 평가 명령을 사용합니다.
 
-저장소 루트에서 Python 3.11 가상환경을 만들고 공통 의존성을 설치합니다. 아래는 Windows CPU 설치 명령입니다. CUDA 환경은 장비에 맞는 PyTorch 2.7.1과 torchvision 0.22.1을 먼저 설치합니다.
-
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-이미 가상환경이 있다면 같은 환경에서 `python -m pip install -r requirements.txt`를 실행하세요. 이 명령은 저장소 코드도 설치하여 기존 `python -m sampling`, `python -m api` 같은 실행 명령을 연결합니다.
-
-Windows에서 검색을 시작합니다.
-
-```powershell
-.\run-search.cmd
-.\run-live.cmd
-```
-
-첫 명령은 터미널 검색입니다. 웹 검색은 두 번째 명령을 별도로 실행하고 준비가 끝나면 [웹 화면](http://127.0.0.1:8780/ui/)을 엽니다. 기본 범위는 **전체 영상 · A 선별**입니다. 카메라 하나로 좁히려면 영상 ID를 입력하세요. `gallery_dev`는 사용자가 직접 등록한 이벤트 저장소입니다.
+웹 검색 기본 범위는 **전체 영상 · A 선별**입니다. 카메라 하나로 좁히려면 영상 ID를 입력하세요. `gallery_dev`는 사용자가 직접 등록한 이벤트 저장소입니다.
 
 최초 실행은 [원본 목록과 사용 조건](data/README.md)에 기재된 원본을 내려받아 SHA-256을 확인합니다. B 인계가 없는 영상은 Lite-DETR와 ByteTrack T3부터 처리하므로 CPU에서는 여러 시간이 걸릴 수 있습니다. 터미널에 영상별 진행률이 표시됩니다. B 관측과 완성된 인덱스는 다음 실행에서 재사용합니다. 원본·모델·생성된 인덱스는 로컬에 저장합니다.
 
@@ -135,8 +137,11 @@ B 산출물을 직접 쓰면 성공적으로 디코딩한 프레임은 전체 �
 | `src/pipeline/` | A 샘플링, B 탐지·추적, C 임베딩, 모듈 간 입력 변환 |
 | `src/search/` | D 검색·순위와 로컬 RAG |
 | `src/apps/` | 통합 검색 CLI·웹 서버, D 단독 API, E 웹 화면, 로컬 점검 도구 |
+| `run-search.cmd`, `run-live.cmd`, `serve.py` | Windows 검색 실행기, 웹 앱 실행기, UI 정적 파일 서버 |
+| `requirements.txt`, `pyproject.toml` | 의존성 설치 목록과 Python 패키지 설정 |
 | `configs/` | 샘플링·임베딩·검색·RAG·평가 설정 |
 | `data/`, `fixtures/` | 데이터셋 메타데이터·B 임시 인계 목록과 테스트 입력 |
+| `runs/` | 실행 시 생성되는 원본 캐시, 인덱스, 업로드 이벤트 저장소 |
 | `evaluation/`, `tests/`, `tools/`, `docs/` | 평가, 자동 검사, 운영 도구, 실행 안내 |
 
 [D 단독 API 실행](docs/guides/D_QUICKSTART.md) · [D 입력·응답 사양](docs/modules/D_RETRIEVAL.md) · [E 웹 화면](src/apps/ui/README.md)
