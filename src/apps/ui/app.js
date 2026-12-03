@@ -3,7 +3,7 @@
   const C = window.UI_CONFIG;
   const $ = (id) => document.getElementById(id);
   const el = {
-    form: $("form"), gallery: $("gallery"), videoIds: $("videoIds"),
+    form: $("form"), gallery: $("gallery"), videoSelect: $("videoSelect"), videoIds: $("videoIds"),
     versionGroup: $("searchVersions"), compare: $("compare"), comparison: $("comparison"),
     tabText: $("tabText"), tabImage: $("tabImage"),
     textBox: $("textBox"), text: $("text"), textCount: $("textCount"),
@@ -14,12 +14,12 @@
     results: $("results"), playerPanel: $("playerPanel"), nowPlaying: $("nowPlaying"),
     stage: $("stage"), video: $("video"), overlay: $("overlay"), stageEmpty: $("stageEmpty"), stageHint: $("stageHint"),
     back10: $("back10"), back1: $("back1"), fwd1: $("fwd1"), fwd10: $("fwd10"),
-    jumpHit: $("jumpHit"), playSegment: $("playSegment"), saveMoment: $("saveMoment"), snapshot: $("snapshot"),
+    jumpHit: $("jumpHit"), playSegment: $("playSegment"), saveMoment: $("saveMoment"), snapshot: $("snapshot"), exportClip: $("exportClip"),
     mockFile: $("mockFile"), mockVideo: $("mockVideo"), info: $("info"), modeBadge: $("modeBadge"),
     trayList: $("trayList"), trayEmpty: $("trayEmpty"), trayCount: $("trayCount"), trayMsg: $("trayMsg"),
     copySummary: $("copySummary"), downloadCsv: $("downloadCsv"), clearTray: $("clearTray"),
   };
-  const transport = [el.back10, el.back1, el.fwd1, el.fwd10, el.jumpHit, el.playSegment, el.saveMoment, el.snapshot];
+  const transport = [el.back10, el.back1, el.fwd1, el.fwd10, el.jumpHit, el.playSegment, el.saveMoment, el.snapshot, el.exportClip].filter(Boolean);
 
   let mode = "text";          // "text" | "image"
   let reqCounter = 0;         // 가장 최근 요청만 화면에 반영
@@ -112,25 +112,51 @@
   });
   el.topK.value = String([3, 6, 12, 24].includes(C.top_k_default) ? C.top_k_default : 6);
 
-  // ---------- 이미지 검사 ----------
-  function readImageSize(file) {
+  // ---------- 이미지 검사 및 자동 축소 ----------
+  function readImageBitmap(file) {
     return new Promise((res, rej) => {
       const u = URL.createObjectURL(file), im = new Image();
-      im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight, url: u });
+      im.onload = () => res({ im, w: im.naturalWidth, h: im.naturalHeight, url: u });
       im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("decode")); };
       im.src = u;
     });
   }
+  async function downscaleToJpeg(im, w, h, maxSide = 2048) {
+    const scale = Math.min(1, maxSide / Math.max(w, h));
+    const tw = Math.max(32, Math.round(w * scale)), th = Math.max(32, Math.round(h * scale));
+    const c = document.createElement("canvas");
+    c.width = tw; c.height = th;
+    c.getContext("2d").drawImage(im, 0, 0, tw, th);
+    const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.9));
+    if (!blob) throw new Error("encode");
+    return new File([blob], "photo.jpg", { type: "image/jpeg" });
+  }
   async function checkImage(file) {
     if (!file) return "사진을 선택하세요.";
-    if (!/^image\/(jpeg|png)$/.test(file.type)) return "JPEG 또는 PNG 사진만 사용할 수 있습니다.";
-    if (file.size > C.image_max_bytes) return "사진이 5MB를 넘습니다.";
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return "JPEG, PNG 또는 WebP 사진만 사용할 수 있습니다.";
     let d;
-    try { d = await readImageSize(file); } catch { return "사진을 읽을 수 없습니다(손상된 파일)."; }
-    if (d.w < C.image_min_side_px || d.h < C.image_min_side_px)
+    try { d = await readImageBitmap(file); } catch { return "사진을 읽을 수 없습니다(손상된 파일)."; }
+    if (d.w < C.image_min_side_px || d.h < C.image_min_side_px) {
+      URL.revokeObjectURL(d.url);
       return `사진은 가로·세로 ${C.image_min_side_px}px 이상이어야 합니다. (현재 ${d.w}×${d.h})`;
-    if (d.w * d.h > C.image_max_pixels) return "사진이 1,600만 화소를 넘습니다.";
-    return { url: d.url };
+    }
+    let uploadFile = file;
+    if (file.size > C.image_max_bytes || d.w * d.h > C.image_max_pixels || file.type === "image/webp") {
+      try {
+        uploadFile = await downscaleToJpeg(d.im, d.w, d.h);
+      } catch {
+        URL.revokeObjectURL(d.url);
+        return "고화질 사진을 변환하지 못했습니다. 다른 사진을 선택해 주세요.";
+      }
+      if (uploadFile.size > C.image_max_bytes) {
+        try { uploadFile = await downscaleToJpeg(d.im, d.w, d.h, 1280); } catch {}
+      }
+      if (uploadFile.size > C.image_max_bytes) {
+        URL.revokeObjectURL(d.url);
+        return "사진이 너무 큽니다(5MB 이하로 줄여 주세요).";
+      }
+    }
+    return { url: d.url, file: uploadFile };
   }
   async function previewImage() {
     el.imagePreview.hidden = true;
@@ -152,7 +178,9 @@
   // ---------- 요청 ----------
   function parseVideoIds() {
     const s = el.videoIds.value.trim();
-    return s ? s.split(/[\s,]+/).filter(Boolean) : undefined;       // 생략 = 전체 gallery
+    if (s) return s.split(/[\s,]+/).filter(Boolean);
+    const picked = el.videoSelect && el.videoSelect.value ? el.videoSelect.value.trim() : "";
+    return picked ? [picked] : undefined;       // 생략 = 전체 gallery
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -306,6 +334,7 @@
       const r = await checkImage(file);
       if (typeof r === "string") return setStatus("error", r);
       if (my !== reqCounter) return;
+      file = r.file || file;
     }
 
     el.comparison.hidden = true;
@@ -685,6 +714,38 @@
       }, "image/png");
     } catch { trayMsg("이 영상은 이미지로 저장할 수 없습니다."); }
   };
+  if (el.exportClip) {
+    el.exportClip.onclick = async () => {
+      if (!current || !current.video_url || C.mock) {
+        trayMsg("실제 등록된 영상에서만 구간 MP4를 저장할 수 있습니다.");
+        return;
+      }
+      const clipBase = url(current.video_url).replace(/\/video(\?.*)?$/, "/clip");
+      const centerMs = el.video.readyState >= 1 ? Math.round(el.video.currentTime * 1000) : Math.round(playMs(current));
+      const startMs = Math.max(0, centerMs - 10000);
+      const endMs = centerMs + 10000;
+      const clipUrl = `${clipBase}?start_ms=${startMs}&end_ms=${endMs}`;
+      el.exportClip.disabled = true;
+      trayMsg("증거용 구간 영상(앞뒤 10초 MP4)을 추출하는 중…");
+      try {
+        const res = await fetch(clipUrl);
+        if (!res.ok) {
+          let detail = "구간 영상 저장에 실패했습니다.";
+          try { const body = await res.json(); if (body && body.detail) detail = body.detail; } catch {}
+          trayMsg(detail);
+          return;
+        }
+        const blob = await res.blob();
+        const safe = String(nameOf(current)).replace(/[\\/:*?"<>|]+/g, "_").replace(/\.[^.]+$/, "");
+        download(`${safe}_${clock(startMs).replace(/:/g, "-")}_clip.mp4`, blob);
+        trayMsg("구간 영상(MP4)을 저장했습니다.");
+      } catch {
+        trayMsg("구간 영상 추출 중 서버와 연결이 끊어졌습니다.");
+      } finally {
+        el.exportClip.disabled = !current;
+      }
+    };
+  }
 
   tray.load(); renderTray();
   drawBox();

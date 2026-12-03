@@ -1,11 +1,13 @@
 """Single-process loopback event ingestion, search and grounded chat."""
 import argparse
+import errno
 import hashlib
 import io
 import json
 import mimetypes
 import os
 import re
+import shutil
 import socket
 import tempfile
 import threading
@@ -16,12 +18,14 @@ from typing import Literal
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+import av
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
 from embedding import create_encoder
 from embedding.contracts import within
@@ -37,8 +41,62 @@ from . import live_pixel
 SearchVersion = Literal["original", "b_t8", "pixel"]
 DEFAULT_MAX_CLIP_MIB = 16 * 1024
 MAX_CLIP_SECONDS = 24 * 60 * 60
+MIN_FREE_DISK_BYTES = 256 * 1024 * 1024
+MAX_EXPORT_CLIP_SECONDS = 120.0
 
 UI_ROOT = Path(__file__).resolve().parent.parent / "ui"
+
+
+def _extract_clip_mp4(source_path: Path, start_s: float, end_s: float) -> Path:
+    """Decode [start_s, end_s] from source_path and re-encode a browser-safe H.264 MP4."""
+    with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp:
+        out_path = Path(tmp.name)
+    try:
+        written = 0
+        with av.open(str(source_path)) as inp:
+            in_stream = inp.streams.video[0]
+            in_stream.thread_type = "AUTO"
+            rate = float(in_stream.average_rate or 0)
+            fps = max(1, min(60, round(rate))) if rate > 0 else 15
+            if start_s > 0.5:
+                try:
+                    inp.seek(int(max(0.0, start_s - 1.0) * av.time_base))
+                except av.AVError:
+                    pass
+            with av.open(str(out_path), mode="w") as out:
+                out_stream = None
+                first_pts = None
+                for idx, frame in enumerate(inp.decode(in_stream)):
+                    t = frame.time if frame.time is not None else (idx / fps)
+                    if first_pts is None and start_s <= 0.5:
+                        first_pts = t
+                    rel_t = t - (first_pts or 0.0)
+                    if rel_t < start_s:
+                        continue
+                    if rel_t > end_s and written > 0:
+                        break
+                    if out_stream is None:
+                        w = frame.width - (frame.width % 2)
+                        h = frame.height - (frame.height % 2)
+                        out_stream = out.add_stream("libx264", rate=fps)
+                        out_stream.width = max(2, w)
+                        out_stream.height = max(2, h)
+                        out_stream.pix_fmt = "yuv420p"
+                        out_stream.options = {"preset": "veryfast", "crf": "23"}
+                    reformatted = frame.reformat(width=out_stream.width, height=out_stream.height, format="yuv420p")
+                    reformatted.pts = written
+                    for packet in out_stream.encode(reformatted):
+                        out.mux(packet)
+                    written += 1
+                if out_stream is not None:
+                    for packet in out_stream.encode():
+                        out.mux(packet)
+        if written == 0:
+            raise ValueError("지정한 구간에서 영상을 추출하지 못했습니다.")
+        return out_path
+    except Exception:
+        out_path.unlink(missing_ok=True)
+        raise
 
 
 class Turn(BaseModel):
@@ -133,6 +191,12 @@ def create_app(args):
     @app.post("/api/events/clip", status_code=202)
     async def clip(request: Request, name: str = "video.mp4"):
         folder = app.state.store.root / "uploads"
+        try:
+            free_bytes = shutil.disk_usage(folder).free
+        except OSError:
+            free_bytes = MIN_FREE_DISK_BYTES
+        if free_bytes < MIN_FREE_DISK_BYTES:
+            raise HTTPException(507, "PC 저장 공간이 부족합니다. 오래된 영상을 삭제한 뒤 다시 시도해 주세요.")
         digest, size = hashlib.sha256(), 0
         with tempfile.NamedTemporaryFile(dir=folder, delete=False) as tmp:
             path = Path(tmp.name)
@@ -146,7 +210,12 @@ def create_app(args):
                                        else f"{max_clip_mib} MiB")
                         raise HTTPException(413, f"영상 파일은 최대 {limit_label}입니다.")
                     digest.update(chunk)
-                    output.write(chunk)
+                    try:
+                        output.write(chunk)
+                    except OSError as exc:
+                        if exc.errno == errno.ENOSPC:
+                            raise HTTPException(507, "PC 저장 공간이 부족합니다. 오래된 영상을 삭제한 뒤 다시 시도해 주세요.") from exc
+                        raise
             if not size:
                 raise HTTPException(422, "빈 영상입니다.")
             key = digest.hexdigest()
@@ -156,6 +225,18 @@ def create_app(args):
             return enqueue("clip", key, Path(name).name[:160] or "video.mp4")
         finally:
             path.unlink(missing_ok=True)
+
+    @app.delete("/api/events/{key}")
+    def delete_event(key: str):
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}", key):
+            raise HTTPException(422, "올바르지 않은 영상 ID입니다.")
+        try:
+            removed = app.state.store.delete(key)
+        except RuntimeError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        if not removed:
+            raise HTTPException(404, "등록되지 않은 영상입니다.")
+        return {"deleted": key}
 
     def retrieve(query, image=None):
         started = time.perf_counter()
@@ -277,11 +358,46 @@ def create_app(args):
                            video_ids=json.loads(video_ids), representation=representation,
                            search_version=search_version)
             with Image.open(io.BytesIO(raw)) as im:
-                if im.format not in ("JPEG", "PNG") or min(im.size) < 32 or im.width * im.height > 16000000:
+                if im.format not in ("JPEG", "PNG", "WEBP") or min(im.size) < 32 or im.width * im.height > 16000000:
                     raise ValueError("이미지 규격을 확인하세요.")
                 return retrieve(query, im.convert("RGB"))
         except (ValueError, UnidentifiedImageError, Image.DecompressionBombError) as exc:
             raise HTTPException(422, "이미지 또는 검색 조건이 올바르지 않습니다.") from exc
+
+    @app.get("/media/{key}/{index}/clip")
+    def media_clip(key: str, index: int, start_ms: int | None = None, end_ms: int | None = None, pad_sec: float = 10.0):
+        shard = app.state.full.get(key) or app.state.store.catalog.get(key) or app.state.store.b_t8.get(key)
+        if not shard or not 0 <= index < len(shard[0].items):
+            raise HTTPException(404)
+        engine, videos = shard
+        row = engine.items[index]
+        path, duration_ms, display_name = videos[row["video_id"]]
+        if key in app.state.full:
+            path = playback_file(path, engine.root.parent)
+        pad = max(1.0, min(60.0, float(pad_sec)))
+        center_s = max(0.0, row["timestamp_ms"] / 1000.0)
+        start_s = max(0.0, (start_ms / 1000.0) if start_ms is not None else (center_s - pad))
+        end_s = (end_ms / 1000.0) if end_ms is not None else (center_s + pad)
+        if duration_ms:
+            end_s = min(end_s, duration_ms / 1000.0)
+        if end_s <= start_s:
+            end_s = start_s + 2.0
+        if end_s - start_s > MAX_EXPORT_CLIP_SECONDS:
+            end_s = start_s + MAX_EXPORT_CLIP_SECONDS
+        try:
+            out_path = _extract_clip_mp4(path, start_s, end_s)
+        except Exception as exc:
+            raise HTTPException(500, f"구간 영상 추출에 실패했습니다: {exc}") from exc
+        stem = re.sub(r'[\\/:*?"<>|]+', "_", Path(display_name).stem)[:80] or "cctv"
+        mm, ss = divmod(int(start_s), 60)
+        hh, mm = divmod(mm, 60)
+        stamp = f"{hh:02d}-{mm:02d}-{ss:02d}" if hh else f"{mm:02d}-{ss:02d}"
+        return FileResponse(
+            out_path,
+            media_type="video/mp4",
+            filename=f"{stem}_{stamp}_clip.mp4",
+            background=BackgroundTask(out_path.unlink, missing_ok=True),
+        )
 
     @app.get("/media/{key}/{index}/{kind}")
     def media(key: str, index: int, kind: Literal["frame", "video"]):
