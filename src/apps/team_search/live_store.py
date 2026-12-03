@@ -1,3 +1,4 @@
+import gc
 import json
 import logging
 import shutil
@@ -74,7 +75,38 @@ class LiveStore:
         for row in rows:
             if row["state"] == "processing" and row["id"] in self.progress:
                 row["progress"] = self.progress[row["id"]]
+            upload = self.root / "uploads" / row["id"]
+            if upload.is_file():
+                try:
+                    row["size_bytes"] = upload.stat().st_size
+                except OSError:
+                    row["size_bytes"] = None
         return rows
+
+    def delete(self, key):
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT kind, state FROM jobs WHERE id=?", (key,)).fetchone()
+            if row is None:
+                return False
+            if row["state"] in ("queued", "processing"):
+                raise RuntimeError("현재 분석 중인 영상은 삭제할 수 없습니다. 완료 후 다시 시도하세요.")
+            db.execute("DELETE FROM jobs WHERE id=?", (key,))
+        if key in self.catalog:
+            self.catalog = {k: v for k, v in self.catalog.items() if k != key}
+        if key in self.b_t8:
+            self.b_t8 = {k: v for k, v in self.b_t8.items() if k != key}
+        self.progress.pop(key, None)
+        gc.collect()
+        for target in (self.root / "uploads" / key, self.root / "indexes" / key, self.root / "pixel-cache" / key):
+            if target.is_dir():
+                shutil.rmtree(target, ignore_errors=True)
+            elif target.exists():
+                try:
+                    target.unlink()
+                except OSError:
+                    pass
+        return True
 
     def process(self, job):
         key, kind = job["id"], job["kind"]

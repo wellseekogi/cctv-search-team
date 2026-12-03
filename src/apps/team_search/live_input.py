@@ -192,6 +192,21 @@ def process_segment(kind, key, name, source, stage, config, encoder, *,
             settings, manifests, frames, tracks, statuses, exclusions, key,
             frame_loader=lambda frame: precomputed[frame["frame_index"]],
         )
+        if not samples and frames:
+            fallback_step = max(1000, duration_ms // 6)
+            fallback_settings = {
+                **settings,
+                "sampling": {
+                    **settings["sampling"],
+                    "policy": "uniform",
+                    "fixed_step_ms": int(fallback_step),
+                    "min_scene_gap_ms": 1,
+                },
+            }
+            events, samples, summary = run_sampling(
+                fallback_settings, manifests, frames, tracks, statuses, exclusions, key,
+            )
+            summary = {**summary, "fallback_uniform": True}
     else:
         events, samples, summary = run_sampling(settings, manifests, frames, tracks, statuses, exclusions, key)
     write_jsonl(stage / "events.jsonl", events)
@@ -225,5 +240,5 @@ def process_segment(kind, key, name, source, stage, config, encoder, *,
                                        samples=stage / "samples.jsonl")
     if status["status"] != "success":
         raise ValueError("임베딩 실패 " + str(read_jsonl(stage / "index/errors.jsonl")[:1]))
-    count = len(events) if policy != "motion" else summary["motion_candidate_count"]
+    count = len(events) if policy != "motion" else summary.get("motion_candidate_count", len(samples))
     return count, len(samples)

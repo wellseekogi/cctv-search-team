@@ -62,9 +62,9 @@
 
       <div id="imageBox" role="tabpanel" aria-labelledby="tabImage" hidden>
         <label id="dropImage" class="drop">
-          <input id="image" type="file" accept="image/jpeg,image/png">
+          <input id="image" type="file" accept="image/jpeg,image/png,image/webp">
           <img id="imagePreview" alt="선택한 참조 사진" hidden>
-          <span class="drop-text"><strong>사진 선택 또는 끌어다 놓기</strong><small>JPEG·PNG, 5MB 이하, 가로·세로 32px 이상. 찾으려는 사람이나 물건이 잘 보이는 사진(예: 다른 카메라에 찍힌 같은 사람)이 좋습니다.</small></span>
+          <span class="drop-text"><strong>사진 선택 또는 끌어다 놓기</strong><small>JPEG·PNG·WebP 지원. 스마트폰 고화질 사진(5MB 초과)도 자동으로 크기를 맞춰 검색합니다.</small></span>
         </label>
         <button id="submitImage" type="submit" class="btn primary">이 사진과 비슷한 장면 찾기</button>
       </div>
@@ -91,8 +91,13 @@
               <option value="gallery_dev">등록된 영상</option>
             </select>
           </label>
-          <label>특정 영상만 (영상 ID)
-            <input id="videoIds" type="text" placeholder="비우면 전체. 예: v001, v002" autocomplete="off">
+          <label>특정 영상 선택
+            <select id="videoSelect">
+              <option value="">전체 영상</option>
+            </select>
+          </label>
+          <label>영상 ID 직접 입력 (선택)
+            <input id="videoIds" type="text" placeholder="비우면 위 선택 적용. 예: v001, v002" autocomplete="off">
           </label>
           <label>찾는 대상
             <select id="representation">
@@ -163,6 +168,7 @@
         <div class="group">
           <button type="button" class="btn sm accent" id="saveMoment" disabled><svg aria-hidden="true"><use href="#i-bookmark"/></svg>이 장면 저장</button>
           <button type="button" class="btn sm" id="snapshot" disabled><svg aria-hidden="true"><use href="#i-camera"/></svg>화면 이미지 저장</button>
+          <button type="button" class="btn sm" id="exportClip" disabled><svg aria-hidden="true"><use href="#i-download"/></svg>구간 영상 저장</button>
         </div>
       </div>
 
@@ -201,8 +207,8 @@
     <button class="btn icon" aria-label="닫기"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
   </form>
   <label id="dropClip" class="drop">
-    <input id="clip" type="file" accept="video/mp4" multiple>
-    <span class="drop-text"><strong>MP4 영상 선택 또는 끌어다 놓기</strong>
+    <input id="clip" type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/x-msvideo,video/webm,.mp4,.mov,.mkv,.avi,.webm" multiple>
+    <span class="drop-text"><strong>CCTV 영상 선택 또는 끌어다 놓기 (MP4·MOV·MKV·AVI)</strong>
       <small>수 분~수 시간 분량의 긴 녹화본도 통째로 올릴 수 있습니다(최대 24시간 · 16 GiB). 같은 파일은 자동으로 한 번만 처리합니다.</small></span>
   </label>
   <p id="uploadStatus" role="status" aria-live="polite"></p>
